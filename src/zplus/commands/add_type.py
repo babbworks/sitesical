@@ -1,8 +1,20 @@
 """add-type: interactively define a new doc type (templated or section), user library."""
 from .. import authoring, core, paths
+from ..manifest import Field
 
-_SHAPES = ("prose", "list", "task")
+_SHAPES = ("prose", "list", "task", "diagram")
 
+_FIELD_TYPES = (
+    "text",
+    "enum",
+    "multi-enum",
+    "date",
+    "number",
+    "bool",
+    "owner",
+    "status",
+    "ref",
+)
 
 def _ask(prompt, default=None):
     while True:
@@ -18,6 +30,97 @@ def _yesno(prompt, default=True):
     v = input(prompt).strip().lower()
     return default if not v else v[0] == "y"
 
+def _choose(prompt, values):
+    print(prompt)
+    for i, value in enumerate(values, 1):
+        print(f"  [{i}] {value}")
+
+    while True:
+        raw = input("  > ").strip()
+
+        if raw.isdigit():
+            index = int(raw)
+            if 1 <= index <= len(values):
+                return values[index - 1]
+
+        if raw in values:
+            return raw
+
+        print(f"  pick 1–{len(values)} or a listed value")
+
+def _collect_values():
+    values = []
+
+    print("  Values — blank to finish:")
+    while True:
+        value = input("    > ").strip()
+        if not value:
+            break
+        values.append(value)
+
+    return values
+
+def _collect_fields():
+    fields = []
+
+    print("\nFields — these create interactive --fill prompts.")
+    print("Blank field name to finish.")
+
+    while True:
+        name = core.slugify(input("\n  Field name  > ").strip())
+
+        if not name:
+            break
+
+        field_type = _choose(
+            "  Field type:",
+            _FIELD_TYPES,
+        )
+
+        required = _yesno("  Required? [y/N]  > ", False)
+
+        values = []
+        ref = ""
+        many = False
+        done = []
+
+        if field_type in ("enum", "multi-enum", "status"):
+            values = _collect_values()
+
+        if field_type == "status" and values:
+            print("  Done values — enter numbers separated by commas.")
+            for i, value in enumerate(values, 1):
+                print(f"    [{i}] {value}")
+
+            raw = input("  > ").strip()
+
+            if raw:
+                for part in raw.split(","):
+                    part = part.strip()
+
+                    if part.isdigit():
+                        index = int(part)
+                        if 1 <= index <= len(values):
+                            done.append(values[index - 1])
+
+        if field_type == "ref":
+            ref = _ask("  Reference type  > ")
+            many = _yesno("  Multiple references? [y/N]  > ", False)
+
+        if field_type == "multi-enum":
+            many = True
+
+        fields.append(Field(
+            name=name,
+            type=field_type,
+            required=required,
+            values=values,
+            ref=ref,
+            many=many,
+            done=done,
+        ))
+
+    return fields
 
 def _collect_landing():
     print("\nLanding/intro text (optional) — end with a line containing only '.', "
@@ -57,9 +160,19 @@ def run():
             prompt = input("  Prompt (optional)  > ").strip()
             sections.append(authoring.section(heading, shape, prompt))
 
+    fields = _collect_fields()
+
     landing = _collect_landing()
-    d = authoring.write_type(name, label, folder, sections,
-                             templated=templated, landing=landing)
+
+    d = authoring.write_type(
+        name,
+        label,
+        folder,
+        sections,
+        fields=fields,
+        templated=templated,
+        landing=landing,
+    )
     kind = "templated" if templated else "section"
     print(f"\n✔ added {kind} type '{name}' → {d}")
     if templated:

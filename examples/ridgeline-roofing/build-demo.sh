@@ -14,6 +14,9 @@ rm -rf "$TARGET"
 zplus new "$TARGET" --profile administration >/dev/null
 cd "$TARGET"
 
+# top-nav tabs: each top-level section becomes a tab, its pages show in the sidebar
+sed -i 's|#"navigation.tabs",|"navigation.tabs",|' zensical.toml
+
 echo "▸ seeding registries (ref targets)"
 for t in role system policy vendor objective constellation; do
   case "$t" in

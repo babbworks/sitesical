@@ -53,14 +53,21 @@ def _effective_order(t):
 
 
 def build_region_body(m, docs_dir):
-    """Return the nav lines (one per non-empty type) for the managed region."""
     lines = []
+
+    corpus_index = os.path.join(docs_dir, "corpus", "index.md")
+    if os.path.exists(corpus_index):
+        lines.append('  { "Corpus" = ["corpus/index.md"] },')
+
     for t in m.types:
-        paths = ordered_paths(docs_dir, t.folder, _effective_order(t))
-        if not paths:
+        landing = os.path.join(docs_dir, t.folder, "index.md")
+
+        if not os.path.exists(landing):
             continue
-        items = ", ".join(f'"{p}"' for p in paths)
-        lines.append(f'  {{ "{t.label}" = [{items}] }},')
+
+        rel = os.path.relpath(landing, docs_dir).replace(os.sep, "/")
+        lines.append(f'  {{ "{t.label}" = ["{rel}"] }},')
+
     return "\n".join(lines)
 
 

@@ -35,15 +35,102 @@ def _effective_profile(project_dir, requested):
 
 
 def _ensure_manifest(project_dir, profile):
+    """Synchronize the project manifest with the selected profile.
+
+    Profile-managed types are authoritative: their definitions are refreshed
+    from the current user type library and kept in profile order.
+
+    Types not belonging to the profile are treated as project-local and are
+    preserved verbatim after the profile-managed types.
+    """
     target = os.path.join(project_dir, "zplus.toml")
-    if os.path.exists(target):
-        return False
+
     if profile not in manifest_mod.available_profiles():
-        raise SystemExit(f"error: unknown profile '{profile}'. "
-                         f"Available: {', '.join(manifest_mod.available_profiles())}")
+        raise SystemExit(
+            f"error: unknown profile '{profile}'. "
+            f"Available: {', '.join(manifest_mod.available_profiles())}"
+        )
+
+    if not os.path.exists(target):
+        with open(target, "w", encoding="utf-8") as f:
+            f.write(manifest_mod.resolve_profile_text(profile))
+        return "created"
+
+    manifest = manifest_mod.load(target)
+    profile_manifest = manifest_mod.resolve_profile(profile)
+
+    text = open(target, encoding="utf-8").read()
+    profile_names = [t.name for t in profile_manifest.types]
+    existing_names = [t.name for t in manifest.types]
+
+    # Locate existing [[type]] blocks so project-local types can be preserved.
+    blocks = {}
+    positions = []
+
+    for name in existing_names:
+        marker = f'[[type]]\nname = "{name}"'
+        position = text.find(marker)
+
+        if position == -1:
+            raise ValueError(
+                f"could not locate existing type '{name}' in project manifest"
+            )
+
+        positions.append((position, name))
+
+    positions.sort()
+
+    if positions:
+        prefix = text[:positions[0][0]].rstrip()
+    else:
+        prefix = text.rstrip()
+
+    for index, (position, name) in enumerate(positions):
+        end = (
+            positions[index + 1][0]
+            if index + 1 < len(positions)
+            else len(text)
+        )
+        blocks[name] = text[position:end].strip()
+
+    # Profile-managed types come from the current library definition.
+    refreshed = []
+    added = []
+
+    for name in profile_names:
+        library_block = paths.read_type_fragment(name).strip()
+
+        if name in blocks:
+            if blocks[name] != library_block:
+                refreshed.append(name)
+        else:
+            added.append(name)
+
+        blocks[name] = library_block
+
+    # Profile types first, in canonical profile order.
+    ordered_names = list(profile_names)
+
+    # Preserve project-local/unmanaged types after profile types.
+    ordered_names.extend(
+        name for name in existing_names
+        if name not in profile_names
+    )
+
+    new_text = prefix + "\n\n" + "\n\n".join(
+        blocks[name] for name in ordered_names
+    ) + "\n"
+
+    if new_text == text:
+        return False
+
     with open(target, "w", encoding="utf-8") as f:
-        f.write(manifest_mod.resolve_profile_text(profile))
-    return True
+        f.write(new_text)
+
+    return {
+        "added": added,
+        "refreshed": refreshed,
+    }
 
 
 def _materialize_templates(project_dir):
@@ -69,14 +156,13 @@ def _materialize_landings(project_dir):
     m = manifest_mod.load(os.path.join(project_dir, "zplus.toml"))
     written = []
     for t in m.types:
-        if not t.landing:
-            continue
+        landing = t.landing or f"Browse {t.label.lower()}."
         folder = os.path.join(project_dir, "docs", t.folder)
         os.makedirs(folder, exist_ok=True)
         idx = os.path.join(folder, "index.md")
         if not os.path.exists(idx):
             with open(idx, "w", encoding="utf-8") as f:
-                f.write(f"# {t.label}\n\n{t.landing}\n")
+                f.write(f"# {t.label}\n\n{landing}\n")
             written.append(t.folder)
     return written
 
@@ -102,48 +188,94 @@ def _patch_file(target, transform):
         return True
     return False
 
-
 def apply(project_dir, profile=None):
     actions = []
     profile = _effective_profile(project_dir, profile)
 
-    if _ensure_manifest(project_dir, profile):
+    manifest_result = _ensure_manifest(project_dir, profile)
+
+    if manifest_result == "created":
         actions.append(f"created zplus.toml from profile '{profile}'")
+    elif manifest_result:
+        added = manifest_result["added"]
+        refreshed = manifest_result["refreshed"]
+
+        details = []
+
+        if added:
+            details.append(f"added: {', '.join(added)}")
+
+        if refreshed:
+            details.append(f"refreshed: {', '.join(refreshed)}")
+
+        actions.append(
+            f"updated zplus.toml from profile '{profile}' "
+            f"({'; '.join(details)})"
+        )
 
     tw = _materialize_templates(project_dir)
     if tw:
         actions.append(f"materialized {len(tw)} template(s)")
+
     lw = _materialize_landings(project_dir)
     if lw:
         actions.append(f"created {len(lw)} section landing page(s)")
 
-    if _write_if_absent(os.path.join(project_dir, ".env.example"),
-                        paths.read_data("env.example")):
+    if _write_if_absent(
+        os.path.join(project_dir, ".env.example"),
+        paths.read_data("env.example")
+    ):
         actions.append("created .env.example")
-    if _write_if_absent(os.path.join(project_dir, ".env"),
-                        paths.read_data("env.example")):
+
+    if _write_if_absent(
+        os.path.join(project_dir, ".env"),
+        paths.read_data("env.example")
+    ):
         actions.append("created .env — set SITE_PASSWORD before building")
 
     if _ensure_salt(project_dir):
         actions.append("generated a unique .staticrypt.json salt")
 
     zt = os.path.join(project_dir, "zensical.toml")
+
     if os.path.exists(zt):
         m = manifest_mod.load(os.path.join(project_dir, "zplus.toml"))
-        if _patch_file(zt, lambda t: toml_nav.ensure_nav_region(t, m.project.managed_nav)):
+
+        if _patch_file(
+            zt,
+            lambda t: toml_nav.ensure_nav_region(
+                t, m.project.managed_nav
+            )
+        ):
             actions.append("added the managed nav region to zensical.toml")
+
         nav.regenerate(project_dir)
         actions.append("regenerated nav from the manifest")
-    else:
-        actions.append("WARNING: no zensical.toml — run inside a Zensical project")
 
-    if _patch_file(os.path.join(project_dir, ".gitignore"), gitignore.ensure_block):
+    else:
+        actions.append(
+            "WARNING: no zensical.toml — run inside a Zensical project"
+        )
+
+    if _patch_file(
+        os.path.join(project_dir, ".gitignore"),
+        gitignore.ensure_block
+    ):
         actions.append("updated .gitignore (managed block)")
 
-    docs_yml = os.path.join(project_dir, ".github", "workflows", "docs.yml")
+    docs_yml = os.path.join(
+        project_dir,
+        ".github",
+        "workflows",
+        "docs.yml"
+    )
+
     if os.path.exists(docs_yml):
         os.remove(docs_yml)
-        actions.append("removed .github/workflows/docs.yml (plaintext auto-deploy)")
+        actions.append(
+            "removed .github/workflows/docs.yml "
+            "(plaintext auto-deploy)"
+        )
 
     return actions
 
@@ -154,7 +286,6 @@ def _profile_from_argv(argv):
         if i + 1 < len(argv):
             return argv[i + 1]
     return None
-
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv

@@ -86,11 +86,22 @@ def render_fm_value(value):
 
 
 def set_front_matter_value(text, key, value):
-    """Replace `key:`'s value in the leading front matter. No-op if key absent."""
+    """Set a front-matter value, inserting the key if it does not exist."""
+    rendered = render_fm_value(value)
     pat = re.compile(rf"(?m)^{re.escape(key)}:.*$")
-    if not pat.search(text):
-        return text
-    return pat.sub(f"{key}: {render_fm_value(value)}", text, count=1)
+
+    if pat.search(text):
+        return pat.sub(f"{key}: {rendered}", text, count=1)
+
+    # Insert into the existing YAML front matter.
+    if text.startswith("---\n"):
+        end = text.find("\n---", 4)
+        if end != -1:
+            insert_at = end
+            return text[:insert_at] + f"\n{key}: {rendered}" + text[insert_at:]
+
+    # No front matter: create it.
+    return f"---\n{key}: {rendered}\n---\n" + text
 
 
 def section_shape(placeholder_body):

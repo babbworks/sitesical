@@ -5,6 +5,7 @@ import sys
 
 from . import manifest as manifest_mod
 from .commands import (add_page as add_page_cmd, add_profile as add_profile_cmd,
+                       edit as edit_cmd,
                        add_type as add_type_cmd, apply as apply_cmd,
                        check as check_cmd, derived as derived_cmd,
                        entry as entry_cmd, nav as nav_cmd, new as new_cmd,
@@ -41,7 +42,8 @@ def build_parser():
     p_entry.add_argument("--date", help="entry date (one-shot; default today)")
     p_entry.add_argument("--like", metavar="SLUG",
                          help="clone field values from an existing entry")
-
+    p_edit = sub.add_parser("edit", help="open a local ZPLUS source file")
+    p_edit.add_argument("url", help="zplus:// URL")
     p_jot = sub.add_parser("jot", help="quick-capture a draft entry from text")
     p_jot.add_argument("text")
     p_jot.add_argument("--type", dest="jot_type", default="idea",
@@ -92,6 +94,8 @@ def main(argv=None):
             print(f"✔ created {created[0]}" if created else "nothing created")
             return 0
         return entry_cmd.main(["--fill"] if args.fill else [])
+    if args.cmd == "edit":
+        return edit_cmd.handle_url(args.url)
     if args.cmd == "jot":
         created = entry_cmd.jot(cwd, args.text, args.jot_type)
         print(f"✔ jotted {created[0]}" if created else "nothing created")
