@@ -21,7 +21,7 @@ def _mlstr(s):
 
 
 def type_fragment(name, label, folder, template, sections, fields=None,
-                  templated=True, landing=""):
+                  templated=True, landing="", order="", facet=""):
     """A concatenatable `[[type]]` TOML fragment."""
     lines = ["[[type]]",
              f"name = {_tstr(name)}",
@@ -32,6 +32,12 @@ def type_fragment(name, label, folder, template, sections, fields=None,
         lines.append(f"template = {_tstr(template)}")
     else:
         lines.append("templated = false")
+
+    if order:
+        lines.append(f"order = {_tstr(order)}")
+
+    if facet:
+        lines.append(f"facet = {_tstr(facet)}")
 
     if landing:
         lines.append("landing = " + _mlstr(landing))
@@ -90,7 +96,7 @@ def profile_text(label, types):
 
 
 def write_type(name, label, folder, sections, fields=None,
-               template=None, templated=True, landing=""):
+               template=None, templated=True, landing="", order="", facet=""):
     """Write a type into the user library. Section types (templated=False) get no
     template.md. Returns the type's dir."""
     template = template or (f"{name}.md" if templated else "")
@@ -106,6 +112,8 @@ def write_type(name, label, folder, sections, fields=None,
               fields,
             templated,
             landing,
+            order,
+            facet,
         ))
         
     if templated:

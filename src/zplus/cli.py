@@ -4,6 +4,7 @@ import os
 import sys
 
 from . import manifest as manifest_mod
+from .commands import profile, type as type_cmd
 from .commands import (add_page as add_page_cmd, add_profile as add_profile_cmd,
                        edit as edit_cmd,
                        add_type as add_type_cmd, apply as apply_cmd,
@@ -17,10 +18,127 @@ def build_parser():
                                 description="Zensical customization toolkit")
     sub = p.add_subparsers(dest="cmd", required=True)
 
+
+    p_type = sub.add_parser(
+        "type",
+        help="inspect the type library",
+    )
+    type_sub = p_type.add_subparsers(dest="type_cmd")
+
+    p_type_list = type_sub.add_parser(
+        "list",
+        help="list available types",
+    )
+
+    p_type_show = type_sub.add_parser(
+        "show",
+        help="show a type definition",
+    )
+    p_type_show.add_argument(
+        "type_name",
+        help="type to show",
+    )
+
+    p_type_add = type_sub.add_parser(
+        "add",
+        help="create a new type in the type library",
+    )
+    p_type_add.add_argument(
+        "type_name",
+        help="name of the new type",
+    )
+
+    p_type_edit = type_sub.add_parser(
+        "edit",
+        help="edit a type in the type library",
+    )
+    p_type_edit.add_argument(
+        "type_name",
+        help="type to edit",
+    )
+
+    p_type_remove = type_sub.add_parser(
+        "remove",
+        help="remove a type from the type library",
+    )
+    p_type_remove.add_argument(
+        "type_name",
+        help="type to remove",
+    )
     p_new = sub.add_parser("new", help="create a new Zensical project and apply zplus")
     p_new.add_argument("name")
     p_new.add_argument("--profile", default="projecthub",
                        help="site kind to seed (default: projecthub)")
+
+    p_profile = sub.add_parser(
+        "profile",
+        help="inspect and manage profiles",
+    )
+    profile_sub = p_profile.add_subparsers(dest="profile_cmd")
+
+    p_profile_list = profile_sub.add_parser(
+        "list",
+        help="list available profiles",
+    )
+
+    p_profile_add = profile_sub.add_parser(
+        "add",
+        help="create a new profile in the profile library",
+    )
+
+    p_profile_show = profile_sub.add_parser(
+        "show",
+        help="show the types in a profile",
+    )
+    p_profile_show.add_argument(
+        "profile",
+        nargs="?",
+        default=None,
+        help="profile to show (defaults to the current site's profile)",
+    )
+
+    p_profile_add_type = profile_sub.add_parser(
+        "add-type",
+        help="add a type to a profile",
+    )
+    p_profile_add_type.add_argument("profile")
+    p_profile_add_type.add_argument("type_name")
+
+    p_profile_remove_type = profile_sub.add_parser(
+        "remove-type",
+        help="remove a type from a profile",
+    )
+    p_profile_remove_type.add_argument("profile")
+    p_profile_remove_type.add_argument("type_name")
+
+    p_profile_diff = profile_sub.add_parser(
+        "diff",
+        help="show differences between a profile and the current site",
+    )
+    p_profile_diff.add_argument(
+        "profile",
+        nargs="?",
+        default=None,
+        help="profile to compare (defaults to the current site's profile)",
+    )
+
+    p_profile_rename = profile_sub.add_parser(
+        "rename",
+        help="rename a profile in the profile library",
+    )
+    p_profile_rename.add_argument("old_name")
+    p_profile_rename.add_argument("new_name")
+
+    p_profile_check = profile_sub.add_parser(
+        "check",
+        help="compare a profile with the type library and current site",
+    )
+    p_profile_check.add_argument(
+        "profile",
+        nargs="?",
+        default=None,
+        help="profile to inspect (defaults to the current site's profile)",
+    )
 
     p_apply = sub.add_parser("apply", help="apply/update zplus in the current project")
     p_apply.add_argument("--profile", default=None,
@@ -67,6 +185,41 @@ def main(argv=None):
     if args.cmd == "new":
         a = [args.name] + (["--profile", args.profile] if args.profile else [])
         return new_cmd.main(a)
+    if args.cmd == "profile":
+        if args.profile_cmd == "list":
+            return profile.list_profiles()
+        if args.profile_cmd == "show":
+            return profile.show(args.profile, cwd)
+        if args.profile_cmd == "add":
+            return add_profile_cmd.main([])
+
+        if args.profile_cmd == "add-type":
+            return profile.add_type(args.profile, args.type_name)
+        if args.profile_cmd == "remove-type":
+            return profile.remove_type(args.profile, args.type_name)
+        if args.profile_cmd == "diff":
+            return profile.diff(args.profile, cwd)
+        if args.profile_cmd == "check":
+            return profile.check(args.profile, cwd)
+        if args.profile_cmd == "rename":
+            return profile.rename(args.old_name, args.new_name)
+        print("usage: zplus profile {list,show,add,add-type,remove-type,diff,check,rename}")
+        return 2
+
+    if args.cmd == "type":
+        if args.type_cmd == "list":
+            return type_cmd.list_types()
+        if args.type_cmd == "show":
+            return type_cmd.show(args.type_name)
+        if args.type_cmd == "add":
+            return add_type_cmd.main([args.type_name])
+        if args.type_cmd == "edit":
+            return type_cmd.edit(args.type_name)
+        if args.type_cmd == "remove":
+            return type_cmd.remove(args.type_name)
+        print("usage: zplus type {list,show,add,edit,remove}")
+        return 2
+
     if args.cmd == "apply":
         a = ["--profile", args.profile] if args.profile else []
         return apply_cmd.main(a)

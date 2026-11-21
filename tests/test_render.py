@@ -79,7 +79,7 @@ landing = "x"
     def test_corpus_to_dict_shape(self):
         e = Entry("incident", "inc-1", "Outage", "p", {"status": "open"}, {})
         e.backlinks = {("automation", "touches"): ["a1"]}
-        d = render.corpus_to_dict(_corpus([e]))
+        d = render.corpus_to_dict(_corpus([e]), self._m())
         self.assertEqual(d["entries"][0]["slug"], "inc-1")
         self.assertEqual(d["entries"][0]["backlinks"], {"automation.touches": ["a1"]})
 

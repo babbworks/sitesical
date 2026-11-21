@@ -14,9 +14,10 @@ class SetFrontMatter(unittest.TestCase):
         self.assertIn("owner: steve", text)
         self.assertIn("runs: [a, b]", text)
 
-    def test_absent_key_is_noop(self):
+    def test_absent_key_is_inserted(self):
         text = "---\ntitle: X\n---\n# X\n"
-        self.assertEqual(core.set_front_matter_value(text, "owner", "steve"), text)
+        self.assertEqual(core.set_front_matter_value(text, "owner", "steve"),
+                         "---\ntitle: X\nowner: steve\n---\n# X\n")
 
 
 from zplus import manifest

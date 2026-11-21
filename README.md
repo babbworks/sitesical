@@ -1,6 +1,6 @@
-# zplus
+# Sitesical
 
-A pip-installable toolkit for building [Zensical](https://zensical.org) sites whose
+Sitesical provides the `zplus` CLI, a pip-installable toolkit for building [Zensical](https://zensical.org) sites whose
 content is **structured data**, not just prose. Doc types are declared once in a
 per-project `zplus.toml` manifest; zplus scaffolds the site, helps you (and your AI agents)
 fill it, links entries into a graph via typed `ref` fields, and generates dashboards, an
@@ -13,14 +13,15 @@ Full documentation lives in **[`docs/guide/`](docs/guide/index.md)**:
 - [Getting started](docs/guide/getting-started.md) · [Concepts](docs/guide/concepts.md) ·
   [Authoring](docs/guide/authoring.md) · [Fields & the graph](docs/guide/fields-and-graph.md)
 - [Derived output](docs/guide/derived-output.md) ·
-  [Profiles & tailoring](docs/guide/profiles-and-tailoring.md)
+  [Profiles & tailoring](docs/guide/profiles-and-tailoring.md) ·
+  [Profile management](docs/guide/profile-management.md)
 - [Commands guide](docs/guide/commands-guide.md) (full walkthrough) ·
   [CLI reference](docs/guide/cli-reference.md) · [zplus & AI agents](docs/guide/for-ai-agents.md)
 
 ## Install
 
 ```bash
-pip install git+https://github.com/peers8862/zplus.git   # PyPI later
+pip install git+https://github.com/babbworks/sitesical.git
 ```
 
 Runtime tools it calls: `zensical`, `node`/`npx` (staticrypt encryption), `git`.

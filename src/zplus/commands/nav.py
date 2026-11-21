@@ -66,7 +66,12 @@ def build_region_body(m, docs_dir):
             continue
 
         rel = os.path.relpath(landing, docs_dir).replace(os.sep, "/")
-        lines.append(f'  {{ "{t.label}" = ["{rel}"] }},')
+        items = [rel]
+        action_center = os.path.join(docs_dir, t.folder, "action-center.md")
+        if t.folder == "mission-control" and os.path.isfile(action_center):
+            items.append("mission-control/action-center.md")
+        links = ", ".join(f'"{item}"' for item in items)
+        lines.append(f'  {{ "{t.label}" = [{links}] }},')
 
     return "\n".join(lines)
 

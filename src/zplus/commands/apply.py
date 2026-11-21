@@ -9,6 +9,7 @@ import json
 import os
 import secrets
 import sys
+import re
 
 from .. import manifest as manifest_mod, paths
 from ..patch import gitignore, toml_nav
@@ -25,13 +26,17 @@ def _write_if_absent(target, data_bytes):
 
 
 def _effective_profile(project_dir, requested):
-    """Recorded profile from an existing manifest wins; else requested; else default."""
+    """Explicit profile wins; otherwise reuse the project's recorded profile."""
+    if requested:
+        return requested
+
     zt = os.path.join(project_dir, "zplus.toml")
     if os.path.exists(zt):
         recorded = manifest_mod.load(zt).project.profile
         if recorded:
             return recorded
-    return requested or "projecthub"
+
+    return "projecthub"
 
 
 def _ensure_manifest(project_dir, profile):
@@ -60,6 +65,21 @@ def _ensure_manifest(project_dir, profile):
     profile_manifest = manifest_mod.resolve_profile(profile)
 
     text = open(target, encoding="utf-8").read()
+
+    # An explicit --profile selection becomes the project's recorded profile.
+    if manifest.project.profile != profile:
+        updated = re.sub(
+            r'(?m)^(\s*profile\s*=\s*)["\'][^"\']*["\']\s*$',
+            rf'\1"{profile}"',
+            text,
+            count=1,
+        )
+        if updated == text:
+            raise ValueError(
+                "could not locate [project].profile in project manifest"
+            )
+        text = updated
+
     profile_names = [t.name for t in profile_manifest.types]
     existing_names = [t.name for t in manifest.types]
 
