@@ -58,4 +58,5 @@ corpus:
 - **Fields** (incl. `ref`) make entries a queryable graph; `zplus check` keeps it valid.
 
 See the [guide](docs/guide/index.md) for everything. Design docs and the decision log are
-in [`docs/`](docs/) and [`QUESTIONS.md`](QUESTIONS.md).
+in [`docs/`](docs/) and [`QUESTIONS.md`](QUESTIONS.md). The working Assemble integration
+review is in [`docs/assemble-projection-lineage.md`](docs/assemble-projection-lineage.md).
