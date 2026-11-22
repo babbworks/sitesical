@@ -59,4 +59,5 @@ corpus:
 
 See the [guide](docs/guide/index.md) for everything. Design docs and the decision log are
 in [`docs/`](docs/) and [`QUESTIONS.md`](QUESTIONS.md). The working Assemble integration
-review is in [`docs/assemble-projection-lineage.md`](docs/assemble-projection-lineage.md).
+reviews are [`docs/assemble-projection-lineage.md`](docs/assemble-projection-lineage.md)
+and [`docs/design-assemble-profile-groups.md`](docs/design-assemble-profile-groups.md).
